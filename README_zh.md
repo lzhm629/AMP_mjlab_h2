@@ -4,7 +4,7 @@
 
 部署集成代码位于 [ccrpRepo/wbc_fsm](https://github.com/ccrpRepo/wbc_fsm) 项目中的 `MJAmp State`。
 
-基于 mjlab + rsl_rl 的 G1 AMP 运动控制项目。
+基于 mjlab + rsl_rl 的 H2 AMP 运动控制项目。
 
 本项目的核心特点是：
 
@@ -19,8 +19,8 @@
 实现要点：
 
 - 运动数据分组：
-	- Walk/Run 数据目录：`src/assets/motions/g1/amp/WalkandRun`
-	- Recovery 数据目录：`src/assets/motions/g1/amp/Recovery`
+	- Walk/Run 数据目录：`src/assets/motions/h2/amp/WalkandRun`
+	- Recovery 数据目录：`src/assets/motions/h2/amp/Recovery`
 - 延迟重置机制（Delayed Termination）：
 	- 一部分环境在触发终止后不立即 reset，而是给定恢复窗口
 	- 该子集环境优先从 Recovery 片段采样 reset 状态
@@ -41,9 +41,9 @@
 ### 1. 安装仓库
 
 ```bash
-conda activate mjlab
-cd AMP_mjlab
+conda create -n mjlab python=3.11
 python -m pip install -e .
+pip install mujoco==3.7 mujoco-warp==3.7 warp-lang==1.12
 ```
 
 ### 2. 应用 mjlab 补丁（可选）
@@ -63,31 +63,39 @@ python -m pip install -e .
 
 ```bash
 cp mjlab_patch/mjlab/managers/observation_manager.py \
-	/home/crp/miniconda3/envs/mjlab/lib/python3.11/site-packages/mjlab/managers/observation_manager.py
+	/home/lfj/miniconda3/envs/mjlab/lib/python3.11/site-packages/mjlab/managers/observation_manager.py
 ```
 
 ### 3. 查看可用任务
 
 ```bash
-python scripts/list_envs.py --keyword AMP
+python -m scripts.list_envs --keyword AMP
 ```
 
 主要任务：
 
-- `Unitree-G1-AMP-Rough`
-- `Unitree-G1-AMP-Flat`
+- `Unitree-H2-AMP-Rough`
+- `Unitree-H2-AMP-Flat`
 
 ## 训练
 
 
 ```bash
-python scripts/train.py Unitree-G1-AMP-Flat --env.scene.num-envs=4096
+python -m scripts.train Unitree-H2-AMP-Flat --env.scene.num-envs=4096
+```
+
+```bash
+python -m scripts.train Unitree-H2-AMP-Flat \
+  --env.scene.num-envs=1 \
+  --video True\
+  --video-length=400 \
+  --video-interval=2000
 ```
 
 
 日志默认在：
 
-- `logs/rsl_rl/g1_amp_locomotion/<time_stamp_run>/`
+- `logs/rsl_rl/h2_amp_locomotion/<time_stamp_run>/`
 
 ## 训练曲线说明（重要）
 
@@ -101,8 +109,8 @@ python scripts/train.py Unitree-G1-AMP-Flat --env.scene.num-envs=4096
 使用已训练权重回放：
 
 ```bash
-python scripts/play.py Unitree-G1-AMP-Rough \
-	--checkpoint-file logs/rsl_rl/g1_amp_locomotion/<run_dir>/model_<iter>.pt 
+python -m scripts.play Unitree-H2-AMP-Flat \
+	--checkpoint-file logs/rsl_rl/h2_amp_locomotion/<run_dir>/model_<iter>.pt 
 ```
 
 说明：训练与回放阶段都支持 ONNX 导出（默认开启）。
@@ -112,20 +120,29 @@ python scripts/play.py Unitree-G1-AMP-Rough \
 仓库提供 CSV 到 NPZ 的转换脚本：
 
 ```bash
-python scripts/csv_to_npz.py --help
+python -m scripts.csv_to_npz --help
+```
+
+我又加了从 NPZ 到 CSV 的转换脚本：
+
+```bash
+python -m scripts.npz_to_csv \
+  --source-robot g1 \
+  --input-file src/assets/motions/g1/amp/Recovery/fallAndGetUp1_subject1.npz \
+  --output-file motion_data_csv/recovery_from_g1/fallAndGetUp1_subject1.csv
 ```
 
 推荐目录组织：
 
 - 原始 CSV：`motion_data_csv/amp`
-- 转换后 NPZ：`src/assets/motions/g1/amp/WalkandRun` 与 `src/assets/motions/g1/amp/Recovery`
+- 转换后 NPZ：`src/assets/motions/h2/amp/WalkandRun` 与 `src/assets/motions/h2/amp/Recovery`
 
 只要上述目录中存在可用 NPZ，训练配置会自动加载。
 
 ## 目录说明
 
 - `src/tasks/amp_loco`：AMP locomotion/recovery 任务实现
-- `src/tasks/amp_loco/config/g1`：G1 任务注册、环境与 RL 配置
+- `src/tasks/amp_loco/config/h2`：H2 任务注册、环境与 RL 配置
 - `src/tasks/amp_loco/mdp`：奖励、观测、事件、终止逻辑
 - `scripts/train.py`：训练入口
 - `scripts/play.py`：回放入口

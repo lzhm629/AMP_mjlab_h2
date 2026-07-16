@@ -33,6 +33,7 @@ class AMPLoader:
         self._body_indexes = [all_names_list.index(n) for n in body_names]
         self._anchor_indexes = all_names_list.index(anchor_name)
         self._num_bodies = len(self._body_indexes)
+        self._max_body_index = max([self._anchor_indexes, *self._body_indexes])
 
         # 检查是文件还是文件夹
         if os.path.isfile(motion_file):
@@ -66,6 +67,14 @@ class AMPLoader:
         for motion_idx, (motion_name, motion_path) in enumerate(zip(motion_names, motion_files)):
             print(f"Processing motion {motion_idx+1}/{len(motion_files)}: {motion_name}")
             data = np.load(motion_path)
+            if "body_names" in data:
+                motion_body_names = [str(name) for name in data["body_names"].tolist()]
+                if motion_body_names != all_names_list:
+                    raise ValueError(
+                        f"Motion file '{motion_path}' was generated with a different "
+                        "body order than the current robot model. Regenerate the npz "
+                        "with the same robot model used for training."
+                    )
             
             if motion_idx == 0:
                 self.fps = data["fps"]
@@ -76,6 +85,20 @@ class AMPLoader:
             _body_quat_w = torch.tensor(data["body_quat_w"], dtype=torch.float32, device=device)
             _body_lin_vel_w = torch.tensor(data["body_lin_vel_w"], dtype=torch.float32, device=device)
             _body_ang_vel_w = torch.tensor(data["body_ang_vel_w"], dtype=torch.float32, device=device)
+
+            motion_num_bodies = _body_pos_w.shape[1]
+            if self._max_body_index >= motion_num_bodies:
+                needed_names = [
+                    name
+                    for name in (anchor_name, *body_names)
+                    if all_names_list.index(name) >= motion_num_bodies
+                ]
+                raise ValueError(
+                    f"Motion file '{motion_path}' contains {motion_num_bodies} bodies, "
+                    f"but the current robot model indexes up to {self._max_body_index}. "
+                    f"Missing body data for: {needed_names}. Regenerate the npz with the "
+                    "same robot model used for training."
+                )
             
             time_step_total = _dof_pos.shape[0]
             

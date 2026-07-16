@@ -30,8 +30,13 @@
 
 
 from pathlib import Path
+import sys
 import time
 from typing import Any, Literal
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+if str(ROOT_DIR) not in sys.path:
+  sys.path.insert(0, str(ROOT_DIR))
 
 import mujoco
 import mujoco.viewer as mj_viewer
@@ -44,7 +49,6 @@ import mjlab
 from mjlab.entity import Entity
 from mjlab.scene import Scene
 from mjlab.sim.sim import Simulation, SimulationCfg
-from mjlab.tasks.tracking.config.g1.env_cfgs import unitree_g1_flat_tracking_env_cfg
 from mjlab.utils.lab_api.math import (
   axis_angle_from_quat,
   quat_conjugate,
@@ -53,6 +57,18 @@ from mjlab.utils.lab_api.math import (
 )
 from mjlab.viewer.offscreen_renderer import OffscreenRenderer
 from mjlab.viewer.viewer_config import ViewerConfig
+
+
+def make_scene_cfg(robot: Literal["g1", "h2"]):
+  if robot == "g1":
+    from mjlab.tasks.tracking.config.g1.env_cfgs import unitree_g1_flat_tracking_env_cfg
+
+    return unitree_g1_flat_tracking_env_cfg().scene
+  if robot == "h2":
+    from src.tasks.amp_loco.config.h2.env_cfgs import h2_amp_flat_env_cfg
+
+    return h2_amp_flat_env_cfg().scene
+  raise ValueError(f"Unsupported robot: {robot}")
 
 
 class MotionLoader:
@@ -245,6 +261,8 @@ def run_sim(
 
   log: dict[str, Any] = {
     "fps": [output_fps],
+    "body_names": np.asarray(robot.body_names),
+    "joint_names": np.asarray(robot.joint_names),
     "joint_pos": [],
     "joint_vel": [],
     "body_pos_w": [],
@@ -399,6 +417,7 @@ def main(
   output_name: str | None = None,
   input_dir: str | None = None,
   output_dir: str = "./motion_data_npz/amp/Recovery",
+  robot: Literal["g1", "h2"] = "g1",
   input_fps: float = 30.0,
   output_fps: float = 50.0,
   device: str = "cuda:0",
@@ -417,6 +436,7 @@ def main(
     output_name: Output npz filename (used with input_file).
     input_dir: Directory containing CSV files for batch conversion.
     output_dir: Directory to save output npz files.
+    robot: Robot model used to replay and export body trajectories.
     input_fps: Frame rate of the CSV file.
     output_fps: Desired output frame rate.
     device: Device to use.
@@ -445,7 +465,7 @@ def main(
   sim_cfg = SimulationCfg()
   sim_cfg.mujoco.timestep = 1.0 / output_fps
 
-  scene = Scene(unitree_g1_flat_tracking_env_cfg().scene, device=device)
+  scene = Scene(make_scene_cfg(robot), device=device)
   model = scene.compile()
 
   sim = Simulation(num_envs=1, cfg=sim_cfg, model=model, device=device)

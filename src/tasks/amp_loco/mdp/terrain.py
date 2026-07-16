@@ -23,3 +23,20 @@ RANDOM_ROUGH_TERRAINS_CFG = TerrainGeneratorCfg(
   },
   add_lights=True,
 )
+
+GRAVEL_TERRAINS_CFG = TerrainGeneratorCfg(
+  size=(8.0, 8.0),
+  border_width=20.0,
+  num_rows=5,
+  num_cols=10,
+  sub_terrains={
+    "flat": terrain_gen.BoxFlatTerrainCfg(proportion=0.6),
+    "gravel": terrain_gen.HfRandomUniformTerrainCfg(
+      proportion=0.4,
+      noise_range=(0.005, 0.025),
+      noise_step=0.01,
+      border_width=0.25,
+    ),
+  },
+  add_lights=True,
+)
